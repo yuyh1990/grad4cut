@@ -297,6 +297,17 @@ input[type=text],input[type=url],select{font:17px "Gowun Dodum",sans-serif;width
       <div><label for="sHomeText">메인 제목·날짜 글자</label><select id="sHomeText"><option value="1">보이기</option><option value="0">숨기기 (배경 그림에 글자가 있을 때)</option></select></div>
     </div>
     <div class="panel" style="margin-top:18px">
+      <h3>다른 기기로 설정 옮기기</h3>
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+        <div id="setQr" style="width:180px;height:180px;background:#fff;border-radius:12px;padding:6px;flex:none"></div>
+        <div style="flex:1;min-width:200px;font-size:14px;line-height:1.6">
+          <p style="margin:0 0 6px">다른 아이패드나 갤럭시의 카메라로 이 QR을 찍으면, 지금 설정(드라이브 주소, 문구, 날짜, 카운트다운 등)이 그 기기에 그대로 들어가요.</p>
+          <p style="margin:0 0 8px;color:var(--soft)">홈 화면에 추가해서 쓸 거라면, QR로 연 화면에서 바로 '홈 화면에 추가'를 하세요.</p>
+          <button class="chip" id="setQrBtn" style="font-size:15px">설정 바꾼 뒤 QR 새로 만들기</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:18px">
       <h3>화면 배경 그림</h3>
       <p style="font-size:14px;color:var(--soft);margin:0 0 8px">세로로 긴 그림(예: 1536×2048)이 아이패드에 잘 맞아요. 여기서 올리면 이 기기에만 저장돼요. 모든 기기에 쓰려면 깃허브에 <b>bg-home.jpg</b>(메인), <b>bg-setup.jpg</b>, <b>bg-shoot.jpg</b>, <b>bg-pick.jpg</b>, <b>bg-result.jpg</b>, <b>bg-dl.jpg</b>(QR 저장 화면) 이름으로 올리고, 모든 화면에 같은 그림을 쓰려면 <b>bg.jpg</b> 하나만 올려도 돼요.</p>
       <div class="row" style="margin-top:4px;align-items:center"><select id="bgPage" style="flex:1 1 180px"></select>
@@ -814,7 +825,7 @@ function out(o) {
 }`;
 $('#gasCode').textContent = GAS;
 const F2 = [['#sUrl','scriptUrl'],['#sTitle','title'],['#sDate','date'],['#sCount','countdown'],['#sShots','shots'],['#sHome','autoHome'],['#sQr','qrMode'],['#sPose','poseMode'],['#sPage','pageUrl']];
-function openSet() { refreshPreviews(); F2.forEach(([s, k]) => $(s).value = S[k]); $('#sMirror').value = S.mirror ? '1' : '0'; $('#sHomeText').value = S.homeText ? '1' : '0'; $('#testMsg').textContent = ''; $('#settings').hidden = false; }
+function openSet() { setTimeout(renderSetQr, 0); refreshPreviews(); F2.forEach(([s, k]) => $(s).value = S[k]); $('#sMirror').value = S.mirror ? '1' : '0'; $('#sHomeText').value = S.homeText ? '1' : '0'; $('#testMsg').textContent = ''; $('#settings').hidden = false; }
 function readSet() { F2.forEach(([s, k]) => S[k] = $(s).value.trim()); S.countdown = +S.countdown; S.shots = +S.shots; S.autoHome = +S.autoHome; S.mirror = $('#sMirror').value === '1'; S.homeText = $('#sHomeText').value === '1';
   if (!S.title) S.title = DEF.title; saveS(); applyTitle(); }
 $('#closeSet').onclick = () => { readSet(); $('#settings').hidden = true; };
@@ -871,6 +882,32 @@ $('#bgDel').onclick = async () => { try { localStorage.removeItem(KEY + '-bg-' +
 function applyTitle() { $('#hTitleBox').hidden = !S.homeText; $('#home').classList.toggle('notext', !S.homeText); $('#homeSchool').textContent = S.title; $('#homeDate').textContent = S.date; }
 
 // ---------- 시작 ----------
+// ---------- 설정 QR로 옮기기 ----------
+const SHARE_KEYS = ['scriptUrl','title','date','countdown','shots','mirror','qrMode','pageUrl','autoHome','poseMode','emblemOn','kkadolOn','homeText'];
+function b64u(str) { return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function unb64u(str) { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; return decodeURIComponent(escape(atob(str))); }
+function renderSetQr() {
+  const box = $('#setQr'); if (!box) return;
+  const o = {}; SHARE_KEYS.forEach(k => o[k] = S[k]);
+  const base = S.pageUrl || (location.origin + location.pathname);
+  const url = base.split('#')[0].split('?')[0] + '#setup=' + b64u(JSON.stringify(o));
+  if (typeof qrcode === 'function') { const qq = qrcode(0, 'L'); qq.addData(url); qq.make(); box.innerHTML = qq.createSvgTag({cellSize:4, margin:1, scalable:true}); }
+  else box.textContent = 'QR 라이브러리를 불러오지 못했어요.';
+}
+$('#setQrBtn').onclick = () => { readSet(); renderSetQr(); };
+function toast(msg) { const t = document.createElement('div'); t.textContent = msg;
+  t.style.cssText = 'position:fixed;left:50%;top:24px;transform:translateX(-50%);background:#5A4636;color:#fff;padding:14px 22px;border-radius:16px;font:18px Jua,sans-serif;z-index:50;box-shadow:0 8px 20px rgba(0,0,0,.25)';
+  document.body.appendChild(t); setTimeout(() => t.remove(), 3500); }
+(() => { // QR로 열면 설정 받기 (같은 QR은 한 번만 적용, 홈 화면 앱에서도 첫 실행 때 적용)
+  const m = location.hash.match(/^#setup=([\w-]+)/); if (!m) return;
+  let last = null; try { last = localStorage.getItem(KEY + '-applied'); } catch (e) {}
+  if (last === m[1]) return;
+  try { const o = JSON.parse(unb64u(m[1])); SHARE_KEYS.forEach(k => { if (k in o) S[k] = o[k]; }); saveS();
+    try { localStorage.setItem(KEY + '-applied', m[1]); } catch (e) {}
+    setTimeout(() => toast('설정을 받았어요! 바로 쓰면 돼요'), 300);
+  } catch (e) { setTimeout(() => toast('설정 QR을 읽지 못했어요'), 300); }
+})();
+
 const q = new URLSearchParams(location.search);
 const pid = q.get('p');
 if (pid && /^[\w-]{10,}$/.test(pid)) {
