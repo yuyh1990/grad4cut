@@ -299,7 +299,7 @@ input[type=text],input[type=url],select{font:17px "Gowun Dodum",sans-serif;width
     <div class="panel" style="margin-top:18px">
       <h3>다른 기기로 설정 옮기기</h3>
       <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
-        <div id="setQr" style="width:180px;height:180px;background:#fff;border-radius:12px;padding:6px;flex:none"></div>
+        <div style="flex:none;text-align:center"><div id="setQr" style="width:180px;height:180px;background:#fff;border-radius:12px;padding:6px"></div><div id="setQrInfo" style="font-size:13px;margin-top:6px"></div></div>
         <div style="flex:1;min-width:200px;font-size:14px;line-height:1.6">
           <p style="margin:0 0 6px">다른 아이패드나 갤럭시의 카메라로 이 QR을 찍으면, 지금 설정(드라이브 주소, 문구, 날짜, 카운트다운 등)이 그 기기에 그대로 들어가요.</p>
           <p style="margin:0 0 8px;color:var(--soft)">홈 화면에 추가해서 쓸 거라면, QR로 연 화면에서 바로 '홈 화면에 추가'를 하세요.</p>
@@ -888,25 +888,32 @@ function b64u(str) { return btoa(unescape(encodeURIComponent(str))).replace(/\+/
 function unb64u(str) { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; return decodeURIComponent(escape(atob(str))); }
 function renderSetQr() {
   const box = $('#setQr'); if (!box) return;
+  if (!$('#settings').hidden) readSet(); // 칸에 적힌 그대로 담기 (저장 버튼을 안 눌러도)
   const o = {}; SHARE_KEYS.forEach(k => o[k] = S[k]);
+  $('#setQrInfo').innerHTML = o.scriptUrl ? '<b style="color:#3F7A4A">드라이브 주소 들어 있음</b>' : '<b style="color:#C0392B">드라이브 주소가 비어 있어요</b>';
   const base = S.pageUrl || (location.origin + location.pathname);
   const url = base.split('#')[0].split('?')[0] + '#setup=' + b64u(JSON.stringify(o));
   if (typeof qrcode === 'function') { const qq = qrcode(0, 'L'); qq.addData(url); qq.make(); box.innerHTML = qq.createSvgTag({cellSize:4, margin:1, scalable:true}); }
   else box.textContent = 'QR 라이브러리를 불러오지 못했어요.';
 }
-$('#setQrBtn').onclick = () => { readSet(); renderSetQr(); };
+$('#setQrBtn').onclick = () => renderSetQr();
+['#sUrl','#sTitle','#sDate','#sPage'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(window.__sq); window.__sq = setTimeout(renderSetQr, 400); }));
+['#sCount','#sShots','#sMirror','#sHome','#sQr','#sPose','#sHomeText'].forEach(id => $(id).addEventListener('change', renderSetQr));
 function toast(msg) { const t = document.createElement('div'); t.textContent = msg;
   t.style.cssText = 'position:fixed;left:50%;top:24px;transform:translateX(-50%);background:#5A4636;color:#fff;padding:14px 22px;border-radius:16px;font:18px Jua,sans-serif;z-index:50;box-shadow:0 8px 20px rgba(0,0,0,.25)';
   document.body.appendChild(t); setTimeout(() => t.remove(), 3500); }
-(() => { // QR로 열면 설정 받기 (같은 QR은 한 번만 적용, 홈 화면 앱에서도 첫 실행 때 적용)
-  const m = location.hash.match(/^#setup=([\w-]+)/); if (!m) return;
+function takeSetup() { // QR로 열면 설정 받기 (같은 QR은 한 번만 적용, 홈 화면 앱에서도 첫 실행 때 적용)
+  const m = location.hash.match(/^#setup=([\w-]+)/); if (!m) return false;
   let last = null; try { last = localStorage.getItem(KEY + '-applied'); } catch (e) {}
   if (last === m[1]) return;
   try { const o = JSON.parse(unb64u(m[1])); SHARE_KEYS.forEach(k => { if (k in o) S[k] = o[k]; }); saveS();
     try { localStorage.setItem(KEY + '-applied', m[1]); } catch (e) {}
-    setTimeout(() => toast('설정을 받았어요! 바로 쓰면 돼요'), 300);
-  } catch (e) { setTimeout(() => toast('설정 QR을 읽지 못했어요'), 300); }
-})();
+    setTimeout(() => toast(o.scriptUrl ? '설정을 받았어요! (드라이브 주소 포함)' : '설정을 받았어요. 드라이브 주소는 비어 있었어요'), 300);
+    return true;
+  } catch (e) { setTimeout(() => toast('설정 QR을 읽지 못했어요'), 300); return false; }
+}
+takeSetup();
+addEventListener('hashchange', () => { if (takeSetup()) setTimeout(() => location.reload(), 1200); });
 
 const q = new URLSearchParams(location.search);
 const pid = q.get('p');
