@@ -349,10 +349,10 @@ input[type=text],input[type=url],select{font:17px "Gowun Dodum",sans-serif;width
 #printArea{display:none}
 @media print{
   @page{size:100mm 148mm;margin:0}
-  html,body{background:#fff!important;height:auto;overflow:visible}
+  html,body{background:#fff!important;margin:0!important;padding:0!important;height:100%;overflow:visible}
   body>*:not(#printArea){display:none!important}
-  #printArea{display:block}
-  #printImg{display:block;width:100mm;height:148mm;object-fit:contain}
+  #printArea{display:block;width:100%;height:100vh;margin:0;padding:0}
+  #printImg{display:block;width:100%;height:100%;object-fit:contain}
 }
 </style>
 
@@ -758,7 +758,15 @@ $('#again').onclick = goHome;
 $('#reFrame').onclick = openDeco;
 
 function setPrintBtn() { const b = $('#printBtn'); b.disabled = !!st.printed; b.textContent = st.printed ? '인화했어요 (1매)' : '인화하기'; b.style.pointerEvents = st.printed ? 'none' : ''; }
-$('#printBtn').onclick = () => { if (st.printed) return; const im = $('#printImg'); let done = false; const go = () => { if (done) return; done = true; setTimeout(() => window.print(), 100); };
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function dataFile(url, name) { const [h, b] = url.split(','); const bin = atob(b); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new File([u], name, { type: (h.match(/:(.*?);/) || [])[1] || 'image/jpeg' }); }
+// 아이패드·아이폰: 웹페이지 인쇄는 여백이 생겨 작게 나옴 → 사진 파일 자체를 공유 시트의 '프린트'로 보내면 용지에 꽉 차게 나옴
+$('#printBtn').onclick = () => { if (st.printed) return;
+  if ((isIOS || /Android/i.test(navigator.userAgent)) && navigator.canShare) { try { const f = dataFile(st.print || st.final, fname()); if (navigator.canShare({ files: [f] })) {
+    st.printed = true; setPrintBtn(); toast(isIOS ? '목록에서 \'프린트\'를 눌러 주세요' : '목록에서 \'Mopria\' 또는 \'Canon PRINT\'를 골라 주세요');
+    navigator.share({ files: [f] }).catch(e => { if (e && e.name === 'AbortError') { st.printed = false; setPrintBtn(); } }); return; } } catch (e) {} }
+  printPage(); };
+function printPage() { const im = $('#printImg'); let done = false; const go = () => { if (done) return; done = true; setTimeout(() => window.print(), 100); };
   im.onload = go; im.src = st.print || st.final; if (im.complete && im.naturalWidth) go(); st.printed = true; setPrintBtn(); };
 { let t = 0; const pp = $('#printPanel'); // 선생님용: 인화 칸을 길게 누르면 한 장 더 뽑을 수 있게 다시 켜짐
   pp.addEventListener('pointerdown', () => { if (!st.printed) return; t = setTimeout(() => { st.printed = false; setPrintBtn(); }, 1200); });
