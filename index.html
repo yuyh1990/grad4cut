@@ -8,6 +8,7 @@
 <!-- 버전 v1 (2026-12-29): 인화 안전 여백 -->
 <!-- 버전 v2 (2026-12-29): 눈꽃 프레임(2×2) 아래를 눈 덮인 학교로, 문구판 아래로 -->
 <!-- 버전 v3 (2026-12-29): 눈꽃 1×4도 눈 덮인 학교(눈 더 많이) -->
+<!-- 버전 v4 (2026-12-30): QR 올리기 실패 시 원인 표시 -->
 <title>용봉초 졸업 네컷</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -105,7 +106,7 @@ input[type=text],input[type=url],select{font:17px "Gowun Dodum",sans-serif;width
   <symbol id="ppl2" viewBox="0 0 60 80"><circle cx="20" cy="38" r="9" fill="currentColor"/><circle cx="41" cy="34" r="10" fill="currentColor"/><path d="M2 80c0-13 8-21 18-21s18 8 18 21zM22 80c0-15 9-24 19-24s19 9 19 24z" fill="currentColor"/></symbol>
 </svg>
 <section class="screen" id="home">
-  <div id="appVer" aria-label="앱 버전">v3</div>
+  <div id="appVer" aria-label="앱 버전">v4</div>
   <div class="hTitle" id="hTitleBox">
     <p class="hSchool" id="homeSchool">용봉초 78회 졸업식</p>
     <h1 class="hBig"><span>졸업</span><span>네컷</span></h1>
@@ -288,7 +289,7 @@ input[type=text],input[type=url],select{font:17px "Gowun Dodum",sans-serif;width
 </style>
 <div id="settings" hidden>
   <div class="box">
-    <div class="top"><h2>선생님 설정 <small style="font-size:15px;opacity:.6">v3</small></h2><button class="main" id="closeSet">저장하고 닫기</button></div>
+    <div class="top"><h2>선생님 설정 <small style="font-size:15px;opacity:.6">v4</small></h2><button class="main" id="closeSet">저장하고 닫기</button></div>
     <label for="sUrl">구글 드라이브 연결 주소 (Apps Script 웹앱 URL, …/exec)</label>
     <input type="url" id="sUrl" placeholder="https://script.google.com/macros/s/……/exec">
     <div class="row" style="margin-top:8px"><button class="ghost" id="testBtn" style="flex:0 1 auto">연결 테스트</button></div>
@@ -810,7 +811,7 @@ async function upload() {
   qrState('loading', '사진을 올리고 있어요…');
   try {
     const r = await fetch(S.scriptUrl, {method:'POST', body:JSON.stringify({mode:st.mode, name:fname(), image:st.final})});
-    const j = await r.json(); if (!j.ok) throw new Error(j.error || '업로드 실패');
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch (_) { throw new Error('응답 ' + r.status + ': ' + t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90)); } if (!j.ok) throw new Error(j.error || '업로드 실패');
     if (my !== st.up) return;
     const id = String(j.id);
     const url = S.qrMode === 'page' && S.pageUrl ? `${S.pageUrl}?p=${encodeURIComponent(id)}` : `https://drive.google.com/file/d/${id}/view`;
@@ -819,7 +820,7 @@ async function upload() {
     qrState('done', '휴대폰 카메라로 QR을 찍어 보세요');
   } catch (e) {
     if (my !== st.up) return;
-    qrState('error', '올리기에 실패했어요. 인터넷 연결을 확인해 주세요.');
+    qrState('error', '올리기에 실패했어요. 다시 올리기를 눌러 주세요. (원인: ' + String((e && e.message) || e).slice(0, 120) + ')');
   }
 }
 $('#retryUp').onclick = upload;
